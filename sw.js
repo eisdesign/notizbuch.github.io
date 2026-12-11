@@ -1,5 +1,5 @@
 // Offline-Cache nur für die App selbst; Anfragen an die API gehen immer direkt ins Netz.
-const CACHE = "notizbuch-v1";
+const CACHE = "notizbuch-v2";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", e => {

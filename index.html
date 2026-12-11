@@ -331,7 +331,7 @@ async function transcribe() {
         max_tokens: 8000,
         system: systemPrompt(s.hints),
         tools: [TOOL],
-        tool_choice: { type: "tool", name: TOOL.name },
+        tool_choice: { type: "auto" },
         messages: [{ role: "user", content }]
       })
     });
@@ -342,9 +342,16 @@ async function transcribe() {
       if (resp.status === 404) throw new Error("Modell nicht gefunden (" + s.model + "). Bitte in den Einstellungen ein anderes wählen.\n" + msg);
       throw new Error(`Fehler ${resp.status}: ${msg}`);
     }
-    const tool = (data.content || []).find(b => b.type === "tool_use");
-    if (!tool) throw new Error("Unerwartete Antwort – bitte nochmal versuchen.");
-    startReview(tool.input);
+    const blocks = data.content || [];
+    const tool = blocks.find(b => b.type === "tool_use");
+    if (tool) { startReview(tool.input); return; }
+    // Fallback: Modell hat als Text geantwortet – JSON herausziehen oder Text direkt übernehmen
+    const txt = blocks.filter(b => b.type === "text").map(b => b.text).join("\n").trim();
+    if (!txt) throw new Error("Unerwartete Antwort – bitte nochmal versuchen.");
+    const m = txt.match(/\{[\s\S]*\}/);
+    let parsed = null;
+    if (m) { try { parsed = JSON.parse(m[0]); } catch {} }
+    startReview(parsed && typeof parsed.text === "string" ? parsed : { datum: null, text: txt, unklar: [] });
   } catch (e) {
     show("viewCapture");
     $("captureError").textContent = e.message || String(e);
