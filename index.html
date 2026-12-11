@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notizbuch</title>
+<meta name="theme-color" content="#f4efe3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Notizbuch">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+  :root {
+    --paper: #f4efe3; --card: #fffdf8; --ink: #2a2622; --muted: #7a7166;
+    --line: #e2dacb; --accent: #3b5b8c; --accent-ink: #fff; --warn: #b5651d; --warn-bg: #fbeee0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper: #1c1a17; --card: #26231f; --ink: #ece6da; --muted: #a39a8c; --line: #3a352f; --accent: #7fa3d9; --accent-ink: #111; --warn: #e3a35c; --warn-bg: #3a2c1c; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  h1 { font-size: 26px; margin: 0; letter-spacing: -0.3px; }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+  .icon-btn { background: none; border: 0; color: var(--accent); font-size: 16px; padding: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  button.primary, button.secondary, label.secondary {
+    display: block; width: 100%; text-align: center; border-radius: 12px; padding: 14px; font-size: 17px; font-weight: 600; border: 0; }
+  button.primary { background: var(--accent); color: var(--accent-ink); }
+  button.primary:disabled { opacity: .45; }
+  button.secondary, label.secondary { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  input[type=file] { display: none; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .thumb { position: relative; aspect-ratio: 3/4; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb .n { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; border-radius: 10px; padding: 1px 7px; }
+  .thumb .x { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border-radius: 14px; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 16px; line-height: 28px; padding: 0; }
+  .thumb .mv { position: absolute; bottom: 4px; left: 4px; right: 4px; display: flex; justify-content: space-between; }
+  .thumb .mv button { width: 30px; height: 26px; border-radius: 8px; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; padding: 0; }
+  label.field { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 4px; }
+  input[type=text], input[type=password], textarea, select {
+    width: 100%; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  textarea { min-height: 120px; resize: vertical; }
+  #fulltext { min-height: 280px; font-size: 16px; }
+  .date-input { font-size: 22px !important; font-weight: 600; text-align: center; letter-spacing: 1px; }
+  .badge { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); margin-top: 6px; }
+  .unclear { border-left: 3px solid var(--warn); padding: 8px 0 8px 12px; margin: 12px 0; }
+  .unclear .ctx { font-size: 15px; color: var(--muted); margin-bottom: 6px; }
+  .unclear .ctx mark { background: var(--warn-bg); color: var(--ink); padding: 0 2px; border-radius: 3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 16px; padding: 5px 12px; font-size: 15px; }
+  .chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .link { background: none; border: 0; color: var(--accent); padding: 8px 0; font-size: 15px; }
+  .spinner { width: 34px; height: 34px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; margin: 8px auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .center { text-align: center; }
+  .error { color: #c0392b; font-size: 15px; white-space: pre-wrap; }
+  .hidden { display: none !important; }
+  .stack > * + * { margin-top: 10px; }
+  pre.preview { white-space: pre-wrap; font: 15px/1.45 inherit; font-family: inherit; margin: 0; max-height: 220px; overflow: auto; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Notizbuch</h1>
+    <button class="icon-btn" id="btnSettings" aria-label="Einstellungen">Einstellungen</button>
+  </header>
+
+  <!-- Schritt 1: Fotos -->
+  <section id="viewCapture">
+    <div class="card">
+      <h2>Seiten fotografieren</h2>
+      <p class="muted" id="captureHint">Fotografiere eine oder mehrere Seiten, in der richtigen Reihenfolge.</p>
+      <div class="row">
+        <label class="secondary" for="inCamera">📷 Foto aufnehmen</label>
+        <label class="secondary" for="inLibrary">🖼 Aus Fotos</label>
+      </div>
+      <input type="file" id="inCamera" accept="image/*" capture="environment">
+      <input type="file" id="inLibrary" accept="image/*" multiple>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+    <button class="primary" id="btnTranscribe" disabled>Transkribieren</button>
+    <p class="error center" id="captureError"></p>
+    <div class="card hidden" id="lastCard">
+      <h2>Letzte Transkription</h2>
+      <p class="muted" id="lastMeta"></p>
+      <button class="link" id="btnLastResend">Erneut an Notizen senden</button>
+    </div>
+  </section>
+
+  <!-- Schritt 2: Läuft -->
+  <section id="viewWorking" class="hidden">
+    <div class="card center">
+      <div class="spinner"></div>
+      <p id="workingText">Lese deine Handschrift …</p>
+      <p class="muted">Dauert meist 10–40 Sekunden.</p>
+    </div>
+  </section>
+
+  <!-- Schritt 3: Prüfen -->
+  <section id="viewReview" class="hidden">
+    <div class="card">
+      <h2>Datum (Titel der Notiz)</h2>
+      <input type="text" id="dateInput" class="date-input" inputmode="numeric" placeholder="TT.MM.JJJJ">
+      <div class="center"><span class="badge hidden" id="dateBadge">Kein Datum gefunden – heutiges Datum eingesetzt</span></div>
+    </div>
+
+    <div class="card hidden" id="unclearCard">
+      <h2 id="unclearTitle">Unklare Stellen</h2>
+      <p class="muted">Tippe einen Vorschlag an oder korrigiere direkt.</p>
+      <div id="unclearList"></div>
+    </div>
+
+    <div class="card">
+      <div id="previewWrap">
+        <h2>Text</h2>
+        <pre class="preview" id="preview"></pre>
+      </div>
+      <button class="link" id="btnToggleFull">Ganzen Text bearbeiten</button>
+      <textarea id="fulltext" class="hidden"></textarea>
+    </div>
+
+    <div class="stack">
+      <button class="primary" id="btnSave">In Notizen ablegen</button>
+      <button class="secondary" id="btnDiscard">Verwerfen</button>
+    </div>
+    <p class="error center" id="saveError"></p>
+  </section>
+
+  <!-- Einstellungen -->
+  <section id="viewSettings" class="hidden">
+    <div class="card">
+      <h2>Einstellungen</h2>
+      <label class="field" for="setKey">Anthropic API-Key</label>
+      <input type="password" id="setKey" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="muted">Wird nur auf diesem Gerät gespeichert und direkt an api.anthropic.com gesendet.</p>
+
+      <label class="field" for="setModel">Modell</label>
+      <select id="setModel">
+        <option value="claude-sonnet-5-5">Claude Sonnet 5.5 – gut &amp; günstig</option>
+        <option value="claude-opus-5-5">Claude Opus 5.5 – beste Erkennung, teurer</option>
+      </select>
+
+      <label class="field" for="setShortcut">Name des Kurzbefehls</label>
+      <input type="text" id="setShortcut" autocapitalize="off">
+
+      <label class="field" for="setHints">Hinweise zu meiner Handschrift</label>
+      <textarea id="setHints"></textarea>
+      <p class="muted">Ergänze hier, was oft falsch gelesen wird. Das hilft bei jeder künftigen Seite.</p>
+    </div>
+    <div class="stack">
+      <button class="primary" id="btnSettingsSave">Speichern</button>
+      <button class="secondary" id="btnSettingsCancel">Abbrechen</button>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+// ---------- Einstellungen ----------
+const DEFAULT_HINTS = [
+  "„+“ steht für „und“.",
+  "„mich“ sieht oft fast wie „noch“ aus – nach Satzsinn entscheiden.",
+  "Wortmitten und Endungen sind oft verschliffen, „-ung“ manchmal nur als „-g“.",
+  "Eingekreiste oder unterstrichene Wörter sind Hervorhebungen.",
+  "Durchgestrichene Wörter sind verworfen und werden weggelassen."
+].join("\n");
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("nb_" + k); return v === null ? d : v; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("nb_" + k, v); } catch {} }
+};
+const settings = () => ({
+  key: store.get("key", ""),
+  model: store.get("model", "claude-sonnet-5-5"),
+  shortcut: store.get("shortcut", "Tagebuch ablegen"),
+  hints: store.get("hints", DEFAULT_HINTS)
+});
+
+// ---------- Helfer ----------
+const $ = (id) => document.getElementById(id);
+const views = ["viewCapture", "viewWorking", "viewReview", "viewSettings"];
+function show(view) { views.forEach(v => $(v).classList.toggle("hidden", v !== view)); window.scrollTo(0, 0); }
+function todayStr() {
+  const d = new Date();
+  return String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + d.getFullYear();
+}
+function validDate(s) {
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(s || "");
+  if (!m) return false;
+  const d = new Date(+m[3], +m[2] - 1, +m[1]);
+  return d.getFullYear() === +m[3] && d.getMonth() === +m[2] - 1 && d.getDate() === +m[1];
+}
+function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------- Fotos ----------
+let photos = []; // { url, blob }
+
+async function downscale(file, maxEdge = 1568) {
+  const img = await new Promise((res, rej) => {
+    const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Bild konnte nicht geladen werden"));
+    i.src = URL.createObjectURL(file);
+  });
+  const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d").drawImage(img, 0, 0, w, h);
+  URL.revokeObjectURL(img.src);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.88));
+  return { blob, url: URL.createObjectURL(blob) };
+}
+
+async function addFiles(fileList) {
+  $("captureError").textContent = "";
+  for (const f of fileList) {
+    try { photos.push(await downscale(f)); }
+    catch (e) { $("captureError").textContent = e.message; }
+  }
+  renderThumbs();
+}
+
+function renderThumbs() {
+  const box = $("thumbs"); box.innerHTML = "";
+  photos.forEach((p, i) => {
+    const el = document.createElement("div"); el.className = "thumb";
+    el.innerHTML = `<img src="${p.url}" alt="Seite ${i + 1}"><span class="n">${i + 1}</span>
+      <button class="x" aria-label="Entfernen">×</button>
+      <div class="mv">${i > 0 ? '<button data-d="-1" aria-label="Nach vorne">◀</button>' : "<span></span>"}${i < photos.length - 1 ? '<button data-d="1" aria-label="Nach hinten">▶</button>' : "<span></span>"}</div>`;
+    el.querySelector(".x").onclick = () => { URL.revokeObjectURL(p.url); photos.splice(i, 1); renderThumbs(); };
+    el.querySelectorAll(".mv button").forEach(b => b.onclick = () => {
+      const j = i + Number(b.dataset.d); [photos[i], photos[j]] = [photos[j], photos[i]]; renderThumbs();
+    });
+    box.appendChild(el);
+  });
+  $("btnTranscribe").disabled = photos.length === 0;
+  $("btnTranscribe").textContent = photos.length > 1 ? `${photos.length} Seiten transkribieren` : "Transkribieren";
+  $("captureHint").textContent = photos.length
+    ? "Weitere Seite? Einfach noch ein Foto aufnehmen. Mit ◀ ▶ änderst du die Reihenfolge."
+    : "Fotografiere eine oder mehrere Seiten, in der richtigen Reihenfolge.";
+}
+
+$("inCamera").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+$("inLibrary").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+
+function blobToBase64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+// ---------- Transkription ----------
+const TOOL = {
+  name: "transkription_abgeben",
+  description: "Gibt die fertige Transkription der handschriftlichen Seiten zurück.",
+  input_schema: {
+    type: "object",
+    properties: {
+      datum: { type: ["string", "null"], description: "Datum, das auf den Seiten steht, im Format TT.MM.JJJJ. null, wenn keins zu finden ist. Fehlt nur das Jahr, das wahrscheinlichste Jahr einsetzen." },
+      text: { type: "string", description: "Transkribierter Text in einfachem Markdown. Unsichere Wörter als {{n:Vermutung}} markieren, n fortlaufend ab 1." },
+      unklar: {
+        type: "array",
+        description: "Eine Liste aller als {{n:...}} markierten Stellen. Leer, wenn alles sicher lesbar war.",
+        items: {
+          type: "object",
+          properties: {
+            n: { type: "integer" },
+            vermutung: { type: "string" },
+            alternativen: { type: "array", items: { type: "string" }, description: "0–3 andere plausible Lesarten" }
+          },
+          required: ["n", "vermutung", "alternativen"]
+        }
+      }
+    },
+    required: ["datum", "text", "unklar"]
+  }
+};
+
+function systemPrompt(hints) {
+  return `Du transkribierst Davids handschriftliche Tagebuch- und Notizbuchseiten (meist Deutsch) wortgetreu.
+
+Regeln:
+- Gib den Text so wieder, wie er geschrieben ist. Nichts glätten, ergänzen, kommentieren oder zusammenfassen.
+- Mehrere Fotos sind aufeinanderfolgende Seiten in der gegebenen Reihenfolge. Sätze, die über eine Seitengrenze laufen, nahtlos fortsetzen.
+- Struktur als einfaches Markdown: Aufzählungspunkte als "- ", Überschriften der Seite als eigene Zeile in **fett**, eingekreiste oder unterstrichene Wörter als **fett**. Durchgestrichenes weglassen.
+- Lies im Satzzusammenhang: Wähle die Lesart, die grammatisch und inhaltlich Sinn ergibt.
+- Ist ein Wort trotzdem unsicher, schreib deine beste Vermutung als {{n:Vermutung}} (n = 1, 2, 3 …) und führe es in "unklar" mit möglichen Alternativen auf. Markiere nur echte Unsicherheiten, nicht jedes schwierige Wort.
+- Datum: Suche ein Datum, das auf den Seiten steht (z. B. in der Kopfzeile), und gib es als TT.MM.JJJJ zurück. Erfinde keins. Ein Jahr allein (z. B. „2026“ in einer Überschrift) ist kein Datum.
+- Das heutige Datum ist ${todayStr()}.
+
+Hinweise zu Davids Handschrift:
+${hints}
+
+Gib das Ergebnis ausschließlich über das Werkzeug "transkription_abgeben" zurück.`;
+}
+
+async function transcribe() {
+  const s = settings();
+  if (!s.key) { openSettings(); $("setKey").focus(); return; }
+  show("viewWorking");
+  $("workingText").textContent = photos.length > 1 ? `Lese ${photos.length} Seiten …` : "Lese deine Handschrift …";
+  try {
+    const content = [];
+    for (let i = 0; i < photos.length; i++) {
+      if (photos.length > 1) content.push({ type: "text", text: `Seite ${i + 1}:` });
+      content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: await blobToBase64(photos[i].blob) } });
+    }
+    content.push({ type: "text", text: "Bitte transkribiere diese Seite(n)." });
+
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": s.key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: s.model,
+        max_tokens: 8000,
+        system: systemPrompt(s.hints),
+        tools: [TOOL],
+        tool_choice: { type: "tool", name: TOOL.name },
+        messages: [{ role: "user", content }]
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const msg = data?.error?.message || resp.statusText;
+      if (resp.status === 401) throw new Error("API-Key ungültig. Bitte in den Einstellungen prüfen.");
+      if (resp.status === 404) throw new Error("Modell nicht gefunden (" + s.model + "). Bitte in den Einstellungen ein anderes wählen.\n" + msg);
+      throw new Error(`Fehler ${resp.status}: ${msg}`);
+    }
+    const tool = (data.content || []).find(b => b.type === "tool_use");
+    if (!tool) throw new Error("Unerwartete Antwort – bitte nochmal versuchen.");
+    startReview(tool.input);
+  } catch (e) {
+    show("viewCapture");
+    $("captureError").textContent = e.message || String(e);
+  }
+}
+$("btnTranscribe").onclick = transcribe;
+
+// ---------- Prüfen ----------
+let result = null; // { text, unklar, choices: {n: value} }
+
+function startReview(r) {
+  const unklar = Array.isArray(r.unklar) ? r.unklar : [];
+  result = { text: String(r.text || "").trim(), unklar, choices: {} };
+  // Nur Stellen behalten, die wirklich im Text markiert sind
+  result.unklar = unklar.filter(u => result.text.includes(`{{${u.n}:`));
+  result.unklar.forEach(u => result.choices[u.n] = u.vermutung);
+
+  const found = validDate(r.datum) ? r.datum : null;
+  $("dateInput").value = found || todayStr();
+  $("dateBadge").classList.toggle("hidden", !!found);
+
+  renderUnclear();
+  // Text nur zeigen, wenn es unklare Stellen gibt; sonst nur per Tipp
+  const hasUnclear = result.unklar.length > 0;
+  $("fulltext").classList.add("hidden");
+  $("previewWrap").classList.toggle("hidden", !hasUnclear);
+  $("btnToggleFull").textContent = hasUnclear ? "Ganzen Text bearbeiten" : "Text ansehen & bearbeiten";
+  $("saveError").textContent = "";
+  updatePreview();
+  show("viewReview");
+}
+
+function resolvedText() {
+  if (!$("fulltext").classList.contains("hidden")) return $("fulltext").value.trim();
+  return result.text.replace(/\{\{(\d+):([^}]*)\}\}/g, (_, n, guess) => result.choices[n] ?? guess);
+}
+
+function contextFor(n) {
+  const t = result.text;
+  const i = t.indexOf(`{{${n}:`); if (i < 0) return "";
+  const j = t.indexOf("}}", i) + 2;
+  const clean = (s) => s.replace(/\{\{\d+:([^}]*)\}\}/g, "$1").replace(/\*\*/g, "").replace(/(^|\n)- /g, "$1");
+  let before = clean(t.slice(Math.max(0, i - 60), i)).split("\n").pop();
+  let after = clean(t.slice(j, j + 60)).split("\n")[0];
+  return `…${escapeHtml(before)}<mark>${escapeHtml(result.choices[n])}</mark>${escapeHtml(after)}…`;
+}
+
+function renderUnclear() {
+  const list = $("unclearList"); list.innerHTML = "";
+  $("unclearCard").classList.toggle("hidden", result.unklar.length === 0);
+  $("unclearTitle").textContent = result.unklar.length === 1 ? "1 unklare Stelle" : `${result.unklar.length} unklare Stellen`;
+  result.unklar.forEach(u => {
+    const el = document.createElement("div"); el.className = "unclear";
+    const opts = [u.vermutung, ...(u.alternativen || [])].filter((v, i, a) => v && a.indexOf(v) === i);
+    el.innerHTML = `<div class="ctx"></div><div class="chips"></div><input type="text" aria-label="Korrektur">`;
+    const ctx = el.querySelector(".ctx"), chips = el.querySelector(".chips"), inp = el.querySelector("input");
+    const refresh = () => {
+      ctx.innerHTML = contextFor(u.n);
+      chips.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.textContent === result.choices[u.n]));
+      updatePreview();
+    };
+    opts.forEach(o => {
+      const c = document.createElement("button"); c.className = "chip"; c.textContent = o;
+      c.onclick = () => { result.choices[u.n] = o; inp.value = o; refresh(); };
+      chips.appendChild(c);
+    });
+    inp.value = result.choices[u.n];
+    inp.oninput = () => { result.choices[u.n] = inp.value; refresh(); };
+    list.appendChild(el);
+    refresh();
+  });
+}
+
+function updatePreview() { $("preview").textContent = resolvedText(); }
+
+$("btnToggleFull").onclick = () => {
+  const ta = $("fulltext");
+  if (ta.classList.contains("hidden")) {
+    ta.value = resolvedText();
+    ta.classList.remove("hidden");
+    $("previewWrap").classList.add("hidden");
+    $("unclearCard").classList.add("hidden");
+    $("btnToggleFull").textContent = "Fertig mit Bearbeiten";
+  } else {
+    result.text = ta.value; result.unklar = []; result.choices = {};
+    ta.classList.add("hidden");
+    $("previewWrap").classList.remove("hidden");
+    $("btnToggleFull").textContent = "Ganzen Text bearbeiten";
+    updatePreview();
+  }
+};
+
+// ---------- Ablegen über Kurzbefehl ----------
+async function sendToNotes(date, body) {
+  const note = `${date}\n\n${body}\n`;
+  store.set("last", JSON.stringify({ date, note, at: Date.now() }));
+  const name = encodeURIComponent(settings().shortcut);
+  let viaClipboard = false;
+  try { await navigator.clipboard.writeText(note); viaClipboard = true; } catch {}
+  const url = viaClipboard
+    ? `shortcuts://run-shortcut?name=${name}&input=clipboard`
+    : `shortcuts://run-shortcut?name=${name}&input=text&text=${encodeURIComponent(note)}`;
+  window.location.href = url;
+}
+
+$("btnSave").onclick = async () => {
+  const date = $("dateInput").value.trim();
+  if (!validDate(date)) { $("saveError").textContent = "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben."; return; }
+  $("saveError").textContent = "";
+  await sendToNotes(date, resolvedText());
+  photos.forEach(p => URL.revokeObjectURL(p.url)); photos = [];
+  renderThumbs(); renderLast();
+  setTimeout(() => show("viewCapture"), 800);
+};
+$("btnDiscard").onclick = () => { if (confirm("Transkription verwerfen? Die Fotos bleiben erhalten.")) show("viewCapture"); };
+
+function renderLast() {
+  let last = null; try { last = JSON.parse(store.get("last", "null")); } catch {}
+  $("lastCard").classList.toggle("hidden", !last);
+  if (last) $("lastMeta").textContent = `${last.date} · ${last.note.length} Zeichen`;
+}
+$("btnLastResend").onclick = async () => {
+  const last = JSON.parse(store.get("last", "null")); if (!last) return;
+  const name = encodeURIComponent(settings().shortcut);
+  try { await navigator.clipboard.writeText(last.note); window.location.href = `shortcuts://run-shortcut?name=${name}&input=clipboard`; }
+  catch { window.location.href = `shortcuts://run-shortcut?name=${name}&input=text&text=${encodeURIComponent(last.note)}`; }
+};
+
+// ---------- Einstellungen-UI ----------
+function openSettings() {
+  const s = settings();
+  $("setKey").value = s.key; $("setModel").value = s.model; $("setShortcut").value = s.shortcut; $("setHints").value = s.hints;
+  show("viewSettings");
+}
+$("btnSettings").onclick = openSettings;
+$("btnSettingsCancel").onclick = () => show("viewCapture");
+$("btnSettingsSave").onclick = () => {
+  store.set("key", $("setKey").value.trim());
+  store.set("model", $("setModel").value);
+  store.set("shortcut", $("setShortcut").value.trim() || "Tagebuch ablegen");
+  store.set("hints", $("setHints").value.trim() || DEFAULT_HINTS);
+  show("viewCapture");
+};
+
+// ---------- Start ----------
+renderThumbs(); renderLast();
+if (!settings().key) openSettings();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
